@@ -1,4 +1,5 @@
 import { saveFieldToFirebase, loadFieldFromFirebase, listenFieldFromFirebase } from './firebase-config.js';
+import { ic, withIcon, stripEmoji } from './icons.js';
 
 // ===================================
 // COLORES DE NOTAS
@@ -107,7 +108,7 @@ function renderFilters() {
     // Botón "Todas"
     const allBtn = document.createElement('button');
     allBtn.className = 'note-filter-btn' + (activeFilter === 'all' ? ' active' : '');
-    allBtn.textContent = '📋 Todas';
+    allBtn.innerHTML = `${ic('layers')}<span>Todas</span>`;
     allBtn.onclick = () => { activeFilter = 'all'; renderFilters(); renderNotes(); };
     container.appendChild(allBtn);
 
@@ -116,7 +117,7 @@ function renderFilters() {
     if (pinnedCount > 0) {
         const pinBtn = document.createElement('button');
         pinBtn.className = 'note-filter-btn' + (activeFilter === 'pinned' ? ' active' : '');
-        pinBtn.textContent = `📌 Fijadas (${pinnedCount})`;
+        pinBtn.innerHTML = `${ic('pin')}<span>Fijadas (${pinnedCount})</span>`;
         pinBtn.onclick = () => { activeFilter = 'pinned'; renderFilters(); renderNotes(); };
         container.appendChild(pinBtn);
     }
@@ -126,7 +127,7 @@ function renderFilters() {
     usedTags.forEach(tag => {
         const btn = document.createElement('button');
         btn.className = 'note-filter-btn' + (activeFilter === tag ? ' active' : '');
-        btn.textContent = tag;
+        btn.innerHTML = withIcon(tag);
         btn.onclick = () => { activeFilter = tag; renderFilters(); renderNotes(); };
         container.appendChild(btn);
     });
@@ -157,7 +158,7 @@ function renderNotes() {
     if (notes.length === 0) {
         grid.innerHTML = `
             <div class="notes-empty">
-                <div class="notes-empty-icon">📝</div>
+                <div class="notes-empty-icon">${ic('note')}</div>
                 <p>${activeFilter === 'all'
                     ? 'No hay notas todavía. ¡Agrega una!'
                     : 'No hay notas con este filtro.'}</p>
@@ -177,17 +178,17 @@ function renderNotes() {
 
         card.innerHTML = `
             <div class="note-card-header">
-                <span class="note-tag">${note.tag || ''}</span>
+                <span class="note-tag">${withIcon(note.tag || '')}</span>
                 <div class="note-actions">
                     <button class="note-action-btn ${note.pinned ? 'pinned' : ''}"
                         title="${note.pinned ? 'Desfijar' : 'Fijar nota'}"
-                        onclick="window.toggleNotePin('${note.id}')">📌</button>
+                        onclick="window.toggleNotePin('${note.id}')">${ic('pin')}</button>
                     <button class="note-action-btn"
                         title="Editar"
-                        onclick="window.editNote('${note.id}')">✏️</button>
+                        onclick="window.editNote('${note.id}')">${ic('pencil')}</button>
                     <button class="note-action-btn delete"
                         title="Eliminar"
-                        onclick="window.deleteNote('${note.id}')">🗑️</button>
+                        onclick="window.deleteNote('${note.id}')">${ic('trash')}</button>
                 </div>
             </div>
             ${note.title ? `<div class="note-title">${escapeHtml(note.title)}</div>` : ''}
@@ -219,29 +220,29 @@ function openNoteModal(editId = null) {
         <label class="color-swatch-label" title="${c.key}">
             <input type="radio" name="noteColor" value="${c.key}"
                 ${(existing?.color || 'yellow') === c.key ? 'checked' : ''}>
-            <span class="color-swatch" style="background:${c.bg};border:2px solid ${c.border}">${c.label}</span>
+            <span class="color-swatch" style="background:${c.bg};border:2px solid ${c.border}"></span>
         </label>`).join('');
 
     const tagsHTML = NOTE_TAGS.map(t => `
-        <option value="${t}" ${existing?.tag === t ? 'selected' : ''}>${t}</option>`).join('');
+        <option value="${t}" ${existing?.tag === t ? 'selected' : ''}>${stripEmoji(t)}</option>`).join('');
 
     modal.innerHTML = `
         <div class="modal-content note-modal-content">
             <div class="note-modal-header">
-                <h3>${editId ? '✏️ Editar Nota' : '➕ Nueva Nota'}</h3>
-                <button class="modal-close-btn" id="closeNoteModal">✕</button>
+                <h3>${ic(editId ? 'pencil' : 'plus')} ${editId ? 'Editar Nota' : 'Nueva Nota'}</h3>
+                <button class="modal-close-btn" id="closeNoteModal">${ic('x')}</button>
             </div>
 
             <div class="note-modal-body">
                 <!-- Color -->
                 <div class="form-group">
-                    <label class="form-label">🎨 Color</label>
+                    <label class="form-label">${ic('palette')} Color</label>
                     <div class="color-swatches-row">${colorsHTML}</div>
                 </div>
 
                 <!-- Tag -->
                 <div class="form-group">
-                    <label class="form-label">🏷️ Categoría</label>
+                    <label class="form-label">${ic('tag')} Categoría</label>
                     <select id="noteTag" class="modal-select">
                         <option value="">Sin categoría</option>
                         ${tagsHTML}
@@ -250,7 +251,7 @@ function openNoteModal(editId = null) {
 
                 <!-- Título -->
                 <div class="form-group">
-                    <label class="form-label">📝 Título (opcional)</label>
+                    <label class="form-label">${ic('note')} Título (opcional)</label>
                     <input type="text" id="noteTitle" class="modal-input"
                         placeholder="Ej: Proceso de escalación"
                         value="${escapeHtml(existing?.title || '')}">
@@ -258,7 +259,7 @@ function openNoteModal(editId = null) {
 
                 <!-- Contenido -->
                 <div class="form-group">
-                    <label class="form-label">📄 Contenido</label>
+                    <label class="form-label">${ic('note')} Contenido</label>
                     <textarea id="noteContent" class="modal-textarea"
                         placeholder="Escribe aquí la información importante..."
                         rows="5">${escapeHtml(existing?.content || '')}</textarea>
@@ -285,7 +286,7 @@ function openNoteModal(editId = null) {
         const color   = document.querySelector('input[name="noteColor"]:checked')?.value || 'yellow';
         const tag     = document.getElementById('noteTag').value;
 
-        if (!content) { alert('⚠️ El contenido no puede estar vacío.'); return; }
+        if (!content) { alert('El contenido no puede estar vacío.'); return; }
 
         const now = new Date().toISOString();
 

@@ -1,4 +1,5 @@
 import { saveToFirebase, listenToFirebase } from './firebase-config.js';
+import { ic } from './icons.js';
 
 // ===================================
 // DATOS INICIALES DE BACKUPS
@@ -35,13 +36,13 @@ let infoState = {
 
 // Lista de miembros del equipo
 const teamMembers = [
-    'Alejandra Murillo',
-    'Alisson Elizondo', 
     'Mónica Murillo',
+    'Alejandra Murillo',
     'Stephanie Gutierrez',
-    'Sofia Calderon',
+    'Diana Calderon',
     'Daniela Rodriguez',
-    'Diana Alfaro'
+    'Sofia Calderon',
+    'Alisson Elizondo'
 ];
 
 let isLoadingFromFirebase = false;
@@ -288,7 +289,7 @@ function renderLunchSchedule() {
         // Header con nombre
         const header = document.createElement('div');
         header.className = 'lunch-card-header';
-        header.innerHTML = `<span>🍽️ ${member}</span>`;
+        header.innerHTML = `${ic('utensils')}<span>${member}</span>`;
         
         // Input de horario
         const input = document.createElement('input');

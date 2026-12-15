@@ -1,6 +1,9 @@
+import './icons.js';
+import { ic, stripEmoji } from './icons.js';
 import { saveToFirebase, listenToFirebase, loadFromFirebase } from './firebase-config.js';
 import { initInfoSection } from './info.js';
-import { initCalendarioSection, getPersonEventsToday, eventTypes } from './calendario.js';
+import { initCalendarioSection, getPersonEventsToday, eventTypes, preloadCalendar } from './calendario.js';
+import { initTasks } from './tasks.js';
 import { initImportanteSection } from './importante.js';
 import { initLinksSection } from './links.js';
 initLinksSection();
@@ -9,7 +12,7 @@ initLinksSection();
 // CONFIGURACIÓN DEL EQUIPO
 // ===================================
 const teamMembers = [
-    'Moni', 'Ale', 'Steph', 'Dani', 'Sofi', 'Ali'
+    'Moni', 'Ale', 'Steph', 'Diana', 'Dani', 'Sofi', 'Ali'
 ];
 
 // Mapa de nombre corto → nombre completo (para cruzar con el calendario)
@@ -20,11 +23,22 @@ const nameMap = {
     'Dani':  'Daniela Rodriguez',
     'Sofi':  'Sofia Calderon',
     'Ali':   'Alisson Elizondo',
-    'Diana':   'Diana Alfaro'
-
+    'Diana': 'Diana Calderon'
 };
 
 const weekDays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
+
+// Eventos del calendario que NO sacan a la persona de los turnos
+const NON_BLOCKING_EVENTS = ['cumpleanos', 'working_holiday', 'holiday', 'custom_statement', 'termination', 'out_of_us'];
+
+// La rotación semanal usa 6 posiciones: 5 días + 1 día libre.
+// La clave en Firebase sigue siendo 'Día Libre' para no perder lo guardado; en pantalla dice "Semana libre"
+const DAY_OFF = 'Día Libre';
+const DAY_OFF_LABEL = 'Semana libre';
+const rotationSlots = [...weekDays, DAY_OFF];
+
+// Personas que entran en la rotación semanal (Ali solo trabaja lunes, no rota)
+const rotationMembers = ['Moni', 'Ale', 'Steph', 'Diana', 'Dani', 'Sofi'];
 
 // ===================================
 // ESTADO DE LA APLICACIÓN
@@ -33,7 +47,9 @@ let appState = {
     weekAssignments: {},
     queue:           [...teamMembers],
     currentIndex:    0,
-    teamStatus:      {}
+    teamStatus:      {},
+    // Personas que tienen evento hoy pero se confirmaron para estar en el queue
+    queueOverrides:  { date: '', members: [] }
 };
 
 let isUpdatingFromFirebase = false;
@@ -48,16 +64,26 @@ document.addEventListener('DOMContentLoaded', () => {
                 weekAssignments: data.weekAssignments || {},
                 queue:           data.queue           || [...teamMembers],
                 currentIndex:    data.currentIndex    || 0,
-                teamStatus:      data.teamStatus      || {}
+                teamStatus:      data.teamStatus      || {},
+                queueOverrides:  data.queueOverrides  || { date: '', members: [] }
             };
         }
 
         initializeTeamStatus();
+        if (ensureWeekAssignments()) saveState();
         updateQueue();
         renderWeekGrid();
         renderQueue();
         renderTeamStatus();
         setupEventListeners();
+
+        // Cargar el calendario desde el inicio: estado del equipo, cumpleaños y holiday de hoy
+        preloadCalendar((todayEvents) => {
+            updateQueue();
+            renderTeamStatus();
+            renderTodayBanner(todayEvents);
+            initTasks();   // carga las tareas para el tab Tasks
+        });
 
         // Escuchar cambios en tiempo real
         listenToFirebase((newData) => {
@@ -68,7 +94,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     weekAssignments: newData.weekAssignments || {},
                     queue:           newData.queue           || [...teamMembers],
                     currentIndex:    newData.currentIndex    || 0,
-                    teamStatus:      newData.teamStatus      || {}
+                    teamStatus:      newData.teamStatus      || {},
+                    queueOverrides:  newData.queueOverrides  || { date: '', members: [] }
                 };
 
                 renderWeekGrid();
@@ -81,7 +108,98 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     initTabs();
+    initThemeToggle();
 });
+
+// ===================================
+// RANGO DE LA SEMANA ("Semana del 14 al 18 de diciembre")
+// ===================================
+function renderWeekRange() {
+    const el = document.getElementById('weekRange');
+    if (!el) return;
+    const MONTHS = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    const d = new Date();
+    const dow = d.getDay();
+    // Fin de semana: se muestra la semana laboral que viene
+    const monday = new Date(d);
+    monday.setDate(d.getDate() + (dow === 0 ? 1 : dow === 6 ? 2 : 1 - dow));
+    const friday = new Date(monday);
+    friday.setDate(monday.getDate() + 4);
+    const sameMonth = monday.getMonth() === friday.getMonth();
+    el.textContent = sameMonth
+        ? `Semana del ${monday.getDate()} al ${friday.getDate()} de ${MONTHS[friday.getMonth()]}`
+        : `Semana del ${monday.getDate()} de ${MONTHS[monday.getMonth()]} al ${friday.getDate()} de ${MONTHS[friday.getMonth()]}`;
+}
+
+// ===================================
+// AVISO DE HOY: CUMPLEAÑOS / HOLIDAY
+// ===================================
+function shortName(fullName) {
+    return Object.keys(nameMap).find(k => nameMap[k] === fullName) || fullName.split(' ')[0];
+}
+
+function renderTodayBanner(todayEvents = []) {
+    const el = document.getElementById('todayBanner');
+    if (!el) return;
+    el.innerHTML = '';
+
+    const birthdayNames = [...new Set(todayEvents
+        .filter(ev => ev.type === 'cumpleanos')
+        .flatMap(ev => ev.persons).map(shortName))];
+    const holiday = todayEvents.find(ev => ev.type === 'holiday');
+    const workingNames = [...new Set(todayEvents
+        .filter(ev => ev.type === 'working_holiday')
+        .flatMap(ev => ev.persons).map(shortName))];
+
+    if (birthdayNames.length) {
+        const b = document.createElement('div');
+        b.className = 'today-banner banner-birthday';
+        b.innerHTML = `
+            <span class="banner-icon">${ic('cake')}</span>
+            <div class="banner-text">
+                <strong>¡Hoy cumple ${birthdayNames.join(' y ')}!</strong>
+                <span>No olvides felicitar${birthdayNames.length > 1 ? 'las' : 'la'}.</span>
+            </div>`;
+        el.appendChild(b);
+    }
+
+    if (holiday) {
+        const h = document.createElement('div');
+        h.className = 'today-banner banner-holiday';
+        h.innerHTML = `
+            <div class="banner-text">
+                <strong>Hoy es Holiday${holiday.note ? ` · ${holiday.note}` : ''}</strong>
+                <span>${workingNames.length
+                    ? `Working holiday: ${workingNames.join(', ')}`
+                    : 'Nadie asignado como working holiday todavía.'}</span>
+            </div>`;
+        el.appendChild(h);
+    }
+}
+
+// ===================================
+// MODO CLARO / OSCURO
+// ===================================
+function initThemeToggle() {
+    const toggle = document.getElementById('themeToggle');
+    if (!toggle) return;
+
+    // aria-pressed="true" = modo claro (así funciona el toggle de la luna)
+    const sync = () => {
+        const light = document.documentElement.getAttribute('data-theme') !== 'dark';
+        toggle.setAttribute('aria-pressed', String(light));
+    };
+
+    toggle.addEventListener('click', () => {
+        const light = toggle.matches('[aria-pressed="false"]');
+        const theme = light ? 'light' : 'dark';
+        toggle.setAttribute('aria-pressed', String(light));
+        document.documentElement.setAttribute('data-theme', theme);
+        try { localStorage.setItem('theme', theme); } catch (e) { /* sin almacenamiento */ }
+    });
+
+    sync();
+}
 
 // ===================================
 // GUARDAR EN FIREBASE
@@ -96,16 +214,40 @@ function saveState() {
 // INICIALIZAR ESTADO DEL EQUIPO
 // ===================================
 function initializeTeamStatus() {
-    if (Object.keys(appState.teamStatus).length === 0) {
-        teamMembers.forEach(member => {
-            appState.teamStatus[member] = 'presente';
-        });
-    }
+    // Agrega a cualquier persona nueva (ej. Diana) sin borrar los estados existentes
+    teamMembers.forEach(member => {
+        if (!appState.teamStatus[member]) appState.teamStatus[member] = 'presente';
+    });
 }
 
 // ===================================
 // OBTENER PERSONAS DISPONIBLES
 // ===================================
+// ===================================
+// EXCEPCIONES DEL DÍA (evento en calendario pero confirmada en el queue)
+// ===================================
+function todayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function getOverrides() {
+    const o = appState.queueOverrides || {};
+    // Las excepciones solo valen para el día en que se hicieron
+    return o.date === todayKey() ? (o.members || []) : [];
+}
+function isOverridden(member) {
+    return getOverrides().includes(member);
+}
+function setOverride(member, on) {
+    const list = new Set(getOverrides());
+    on ? list.add(member) : list.delete(member);
+    appState.queueOverrides = { date: todayKey(), members: [...list] };
+}
+/** Eventos de hoy que sacan a la persona del queue */
+function getBlockingEvents(member) {
+    return getPersonEventsToday(nameMap[member]).filter(ev => !NON_BLOCKING_EVENTS.includes(ev.type));
+}
+
 function getAvailableMembers() {
     const today      = new Date();
     const dayOfWeek  = today.getDay();
@@ -116,9 +258,10 @@ function getAvailableMembers() {
     );
 
     // Excluir personas con eventos en el calendario HOY
+    // (cumpleaños y working holiday no sacan a nadie de los turnos)
     available = available.filter(member => {
-        const fullName     = nameMap[member];
-        const calendarEvents = getPersonEventsToday(fullName);
+        if (isOverridden(member)) return true;   // confirmada manualmente
+        const calendarEvents = getBlockingEvents(member);
         if (calendarEvents.length > 0) {
             console.log(`📅 ${member} excluido/a por evento en calendario: ${calendarEvents[0].type}`);
             return false;
@@ -138,71 +281,110 @@ function getAvailableMembers() {
 }
 
 // ===================================
-// GENERAR ASIGNACIÓN SEMANAL
+// ASIGNACIÓN SEMANAL CON ROTACIÓN
 // ===================================
-function generateWeekAssignments() {
-    appState.weekAssignments = {};
 
-    const allMembers = [...teamMembers];
+/** Si falta alguna posición (primera vez o persona nueva), la completa sin romper lo que ya hay */
+function ensureWeekAssignments() {
+    const current = appState.weekAssignments || {};
+    const used = new Set();
+    let changed = false;
 
-    // Fisher-Yates shuffle (más aleatorio que sort)
-    for (let i = allMembers.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [allMembers[i], allMembers[j]] = [allMembers[j], allMembers[i]];
-    }
-
-    weekDays.forEach((day, index) => {
-        appState.weekAssignments[day] = allMembers[index];
+    // Limpia nombres que ya no rotan (ej. Ali) o repetidos de semanas anteriores
+    rotationSlots.forEach(slot => {
+        const m = current[slot];
+        if (m && (!rotationMembers.includes(m) || used.has(m))) { current[slot] = ''; changed = true; }
+        else if (m) used.add(m);
     });
+    const pending = rotationMembers.filter(m => !used.has(m));
+
+    rotationSlots.forEach(slot => {
+        if (!current[slot] && pending.length) {
+            current[slot] = pending.shift();
+            changed = true;
+        }
+    });
+
+    appState.weekAssignments = current;
+    return changed;
+}
+
+/** Rota a la derecha: cada persona pasa a la siguiente posición; la del día libre vuelve al lunes */
+function rotateWeek(direction = 1) {
+    ensureWeekAssignments();
+    const order = rotationSlots.map(slot => appState.weekAssignments[slot] || '');
+    const n = order.length;
+    const rotated = order.map((_, i) => order[(i - direction + n) % n]);
+
+    rotationSlots.forEach((slot, i) => { appState.weekAssignments[slot] = rotated[i]; });
 
     saveState();
     renderWeekGrid();
+    console.log(direction > 0 ? '🔁 Semana rotada →' : '↩️ Rotación deshecha ←', appState.weekAssignments);
+}
 
-    console.log('📅 Semana generada:', appState.weekAssignments);
+/** Asigna al azar las 6 posiciones (5 días + día libre) */
+function shuffleWeek() {
+    const members = [...rotationMembers];
+    for (let i = members.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [members[i], members[j]] = [members[j], members[i]];
+    }
+    rotationSlots.forEach((slot, i) => { appState.weekAssignments[slot] = members[i]; });
+    saveState();
+    renderWeekGrid();
+    console.log('🔀 Semana aleatoria:', appState.weekAssignments);
 }
 
 // ===================================
-// RENDERIZAR GRID SEMANAL
+// RENDERIZAR ASIGNACIÓN (filas por día)
 // ===================================
 function renderWeekGrid() {
     const weekGrid = document.getElementById('weekGrid');
     if (!weekGrid) return;
 
     weekGrid.innerHTML = '';
+    const todayName = ['Domingo', ...weekDays, 'Sábado'][new Date().getDay()];
+    renderWeekRange();
 
-    weekDays.forEach(day => {
-        const dayCard = document.createElement('div');
-        dayCard.className = 'day-card';
+    rotationSlots.forEach(slot => {
+        const isOff   = slot === DAY_OFF;
+        const isToday = slot === todayName;
 
-        const dayName = document.createElement('div');
-        dayName.className = 'day-name';
-        dayName.textContent = day;
+        const row = document.createElement('div');
+        row.className = 'assign-row' + (isOff ? ' is-off' : '') + (isToday ? ' is-today' : '');
+
+        const label = document.createElement('div');
+        label.className = 'assign-day';
+        label.innerHTML = `<span class="assign-day-name">${isOff ? DAY_OFF_LABEL : slot}</span>`;
 
         const select = document.createElement('select');
-        select.id = `select-${day}`;
+        select.className = 'assign-select';
+        select.id = `select-${slot.replace(/\s+/g, '-')}`;
+        select.setAttribute('aria-label', `Persona para ${slot}`);
 
         const emptyOption = document.createElement('option');
         emptyOption.value = '';
-        emptyOption.textContent = '-- Seleccionar --';
+        emptyOption.textContent = '— Seleccionar —';
         select.appendChild(emptyOption);
 
-        teamMembers.forEach(member => {
-            const option    = document.createElement('option');
-            option.value    = member;
+        rotationMembers.forEach(member => {
+            const option = document.createElement('option');
+            option.value = member;
             option.textContent = member;
-            if (appState.weekAssignments[day] === member) option.selected = true;
+            if (appState.weekAssignments[slot] === member) option.selected = true;
             select.appendChild(option);
         });
 
         select.addEventListener('change', (e) => {
-            appState.weekAssignments[day] = e.target.value;
+            appState.weekAssignments[slot] = e.target.value;
             saveState();
-            console.log(`${day} asignado a: ${e.target.value}`);
+            console.log(`${slot} asignado a: ${e.target.value}`);
         });
 
-        dayCard.appendChild(dayName);
-        dayCard.appendChild(select);
-        weekGrid.appendChild(dayCard);
+        row.appendChild(label);
+        row.appendChild(select);
+        weekGrid.appendChild(row);
     });
 }
 
@@ -241,7 +423,7 @@ function nextTurn() {
     const available = getAvailableMembers();
 
     if (available.length === 0) {
-        alert('⚠️ No hay personas disponibles en la cola.');
+        alert('No hay personas disponibles en la cola.');
         return;
     }
 
@@ -265,6 +447,14 @@ function renderQueue() {
             : (appState.queue[appState.currentIndex] || '-');
     }
 
+    const prevPersonEl = document.getElementById('prevPerson');
+    if (prevPersonEl) {
+        const n = appState.queue.length;
+        prevPersonEl.textContent = (available.length === 0 || n < 2)
+            ? '-'
+            : (appState.queue[(appState.currentIndex - 1 + n) % n] || '-');
+    }
+
     const nextPersonEl = document.getElementById('nextPerson');
     if (nextPersonEl) {
         if (available.length === 0) {
@@ -281,11 +471,7 @@ function renderQueue() {
         appState.queue.forEach((member, index) => {
             const li = document.createElement('li');
             li.textContent = member;
-            if (index === appState.currentIndex) {
-                li.style.background  = '#FFD100';
-                li.style.fontWeight  = 'bold';
-                li.style.color       = '#003087';
-            }
+            if (index === appState.currentIndex) li.classList.add('is-current');
             queueListEl.appendChild(li);
         });
     }
@@ -300,58 +486,78 @@ function renderTeamStatus() {
 
     teamStatusEl.innerHTML = '';
 
+    const statuses = [
+        { key: 'presente', label: 'Presente' },
+        { key: 'lunch',    label: 'Lunch'    },
+        { key: 'meeting',  label: 'Meeting'  },
+        { key: 'ausente',  label: 'Ausente'  }
+    ];
+
     teamMembers.forEach(member => {
-        const fullName      = nameMap[member];
-        const calEvents     = getPersonEventsToday(fullName);
+        const calEvents     = getBlockingEvents(member);
+        const isBirthday    = getPersonEventsToday(nameMap[member]).some(ev => ev.type === 'cumpleanos');
         const hasCalEvent   = calEvents.length > 0;
         const calEventLabel = hasCalEvent
-            ? (eventTypes.find(t => t.key === calEvents[0].type)?.label || calEvents[0].type)
+            ? stripEmoji(eventTypes.find(t => t.key === calEvents[0].type)?.label || calEvents[0].type).trim()
             : null;
+        const overridden    = hasCalEvent && isOverridden(member);
+        // Si tiene evento y no se confirmó, se muestra como "Fuera" aunque su estado guardado sea Presente
+        const isOut         = hasCalEvent && !overridden;
+        const current       = isOut ? 'fuera' : (appState.teamStatus[member] || 'presente');
 
-        const personCard = document.createElement('div');
-        personCard.className = 'person-card';
+        const row = document.createElement('div');
+        row.className = `assign-row status-row status-${current}`;
 
-        const nameEl = document.createElement('div');
-        nameEl.className = 'person-name';
-        nameEl.textContent = member;
+        const label = document.createElement('div');
+        label.className = 'assign-day';
+        // El motivo ya se ve en el menú ("Fuera · Curso"), así que solo va el nombre
+        label.innerHTML = (isOut ? `<span class="lock-ic" title="Fuera por el calendario">${ic('lock')}</span>` : '') +
+            `<span class="assign-day-name">${member}</span>`;
+        if (isOut) row.title = `${member} está fuera por: ${calEventLabel}. Puedes cambiarla si hace falta.`;
 
-        // Si tiene evento en calendario, mostrar badge
-        if (hasCalEvent) {
-            const badge = document.createElement('span');
-            badge.className = 'cal-status-badge';
-            badge.textContent = calEventLabel;
-            nameEl.appendChild(badge);
-        }
+        const select = document.createElement('select');
+        select.className = 'assign-select';
+        select.setAttribute('aria-label', `Estado de ${member}`);
 
-        const buttonsDiv = document.createElement('div');
-        buttonsDiv.className = 'status-buttons';
+        const options = hasCalEvent
+            ? [{ key: 'fuera', label: `Fuera · ${calEventLabel}` }, ...statuses]
+            : statuses;
 
-        const statuses = [
-            { key: 'presente', label: 'Presente' },
-            { key: 'lunch',    label: 'Lunch'    },
-            { key: 'meeting',  label: 'Meeting'  },
-            { key: 'ausente',  label: 'Ausente'  }
-        ];
-
-        statuses.forEach(status => {
-            const btn = document.createElement('button');
-            btn.className = `status-btn ${status.key}`;
-            btn.textContent = status.label;
-
-            if (appState.teamStatus[member] === status.key) {
-                btn.classList.add('active');
-            }
-
-            btn.addEventListener('click', () => {
-                changePersonStatus(member, status.key, hasCalEvent, calEventLabel);
-            });
-
-            buttonsDiv.appendChild(btn);
+        options.forEach(st => {
+            const option = document.createElement('option');
+            option.value = st.key;
+            option.textContent = st.label;
+            if (current === st.key) option.selected = true;
+            select.appendChild(option);
         });
 
-        personCard.appendChild(nameEl);
-        personCard.appendChild(buttonsDiv);
-        teamStatusEl.appendChild(personCard);
+        select.addEventListener('change', (e) => {
+            const newStatus = e.target.value;
+
+            // Volver a "Fuera": quitar la excepción del día
+            if (newStatus === 'fuera') {
+                setOverride(member, false);
+                applyStatusChange(member, appState.teamStatus[member] || 'presente');
+                return;
+            }
+
+            // Tiene evento y no estaba confirmada: pedir validación antes de meterla al queue
+            if (newStatus === 'presente' && isOut) {
+                showCalendarConflictModal(member, calEventLabel,
+                    () => { setOverride(member, true); applyStatusChange(member, 'presente'); },
+                    () => { select.value = current; }
+                );
+                return;
+            }
+
+            // Cualquier otro estado con evento activo cuenta como confirmación del día
+            if (isOut) setOverride(member, true);
+            applyStatusChange(member, newStatus);
+        });
+
+        row.appendChild(label);
+        row.appendChild(select);
+        teamStatusEl.appendChild(row);
     });
 }
 
@@ -403,10 +609,10 @@ function showCalendarConflictModal(member, calEventLabel, onConfirm, onCancel) {
 
     modal.innerHTML = `
         <div class="modal-content cal-conflict-modal">
-            <div class="cal-conflict-icon">📅</div>
+            <div class="cal-conflict-icon">${ic('calendar')}</div>
             <h3>${member} está fuera</h3>
             <p class="cal-conflict-reason">
-                Motivo: <strong>${calEventLabel}</strong>
+                Motivo: <strong>${stripEmoji(calEventLabel)}</strong>
             </p>
             <p class="cal-conflict-question">
                 ¿Seguro que quieres agregarlo/a a la cola de turnos de todos modos?
@@ -444,10 +650,14 @@ function showCalendarConflictModal(member, calEventLabel, onConfirm, onCancel) {
 // EVENT LISTENERS
 // ===================================
 function setupEventListeners() {
-    const generateWeekBtn = document.getElementById('generateWeek');
-    if (generateWeekBtn) {
-        generateWeekBtn.addEventListener('click', generateWeekAssignments);
-    }
+    const rotateBtn = document.getElementById('rotateWeek');
+    if (rotateBtn) rotateBtn.addEventListener('click', () => rotateWeek(1));
+
+    const rotateBackBtn = document.getElementById('rotateBack');
+    if (rotateBackBtn) rotateBackBtn.addEventListener('click', () => rotateWeek(-1));
+
+    const shuffleBtn = document.getElementById('shuffleWeek');
+    if (shuffleBtn) shuffleBtn.addEventListener('click', shuffleWeek);
 
     const nextBtn = document.getElementById('nextBtn');
     if (nextBtn) {
@@ -477,6 +687,7 @@ function initTabs() {
             if (targetPage === 'info')        initInfoSection();
             if (targetPage === 'reportes')    initCalendarioSection();
             if (targetPage === 'importante')  initImportanteSection();
+            if (targetPage === 'tasks')       initTasks();
         });
     });
 

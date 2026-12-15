@@ -1,4 +1,5 @@
 import { saveFieldToFirebase, loadFieldFromFirebase, listenFieldFromFirebase } from './firebase-config.js';
+import { ic, withIcon, stripEmoji } from './icons.js';
 
 // ===================================
 // CATEGORÍAS DE LINKS
@@ -97,7 +98,7 @@ function renderLinksFilters() {
     // Botón "Todos"
     const allBtn = document.createElement('button');
     allBtn.className = 'note-filter-btn' + (activeLinksFilter === 'all' ? ' active' : '');
-    allBtn.textContent = '🔗 Todos';
+    allBtn.innerHTML = `${ic('layers')}<span>Todos</span>`;
     allBtn.onclick = () => { activeLinksFilter = 'all'; renderLinksFilters(); renderLinks(); };
     container.appendChild(allBtn);
 
@@ -106,7 +107,7 @@ function renderLinksFilters() {
     if (pinnedCount > 0) {
         const pinBtn = document.createElement('button');
         pinBtn.className = 'note-filter-btn' + (activeLinksFilter === 'pinned' ? ' active' : '');
-        pinBtn.textContent = `📌 Fijados (${pinnedCount})`;
+        pinBtn.innerHTML = `${ic('pin')}<span>Fijados (${pinnedCount})</span>`;
         pinBtn.onclick = () => { activeLinksFilter = 'pinned'; renderLinksFilters(); renderLinks(); };
         container.appendChild(pinBtn);
     }
@@ -116,7 +117,7 @@ function renderLinksFilters() {
     usedCats.forEach(cat => {
         const btn = document.createElement('button');
         btn.className = 'note-filter-btn' + (activeLinksFilter === cat ? ' active' : '');
-        btn.textContent = cat;
+        btn.innerHTML = withIcon(cat);
         btn.onclick = () => { activeLinksFilter = cat; renderLinksFilters(); renderLinks(); };
         container.appendChild(btn);
     });
@@ -157,7 +158,7 @@ function renderLinks() {
     if (links.length === 0) {
         grid.innerHTML = `
             <div class="links-empty">
-                <div class="links-empty-icon">🔗</div>
+                <div class="links-empty-icon">${ic('link')}</div>
                 <p>${
                     searchQuery.trim()
                         ? 'No se encontraron links con esa búsqueda.'
@@ -182,22 +183,22 @@ function renderLinks() {
             <div class="link-card-header">
                 <div class="link-favicon-wrap">
                     <img class="link-favicon" src="${favicon}" alt=""
-                        onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22><text y=%2215%22 font-size=%2215%22>🔗</text></svg>'">
+                        onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22><circle cx=%2210%22 cy=%2210%22 r=%227%22 fill=%22%23557A77%22/></svg>'">
                 </div>
                 <div class="link-meta">
-                    <span class="link-category">${link.category || ''}</span>
+                    <span class="link-category">${withIcon(link.category || '')}</span>
                     <span class="link-domain">${domain}</span>
                 </div>
                 <div class="link-actions">
                     <button class="note-action-btn ${link.pinned ? 'pinned' : ''}"
                         title="${link.pinned ? 'Desfijar' : 'Fijar'}"
-                        onclick="window.toggleLinkPin('${link.id}')">📌</button>
+                        onclick="window.toggleLinkPin('${link.id}')">${ic('pin')}</button>
                     <button class="note-action-btn"
                         title="Editar"
-                        onclick="window.editLink('${link.id}')">✏️</button>
+                        onclick="window.editLink('${link.id}')">${ic('pencil')}</button>
                     <button class="note-action-btn delete"
                         title="Eliminar"
-                        onclick="window.deleteLink('${link.id}')">🗑️</button>
+                        onclick="window.deleteLink('${link.id}')">${ic('trash')}</button>
                 </div>
             </div>
 
@@ -214,10 +215,10 @@ function renderLinks() {
                     <button class="btn-copy-link"
                         title="Copiar URL"
                         onclick="window.copyLinkUrl('${escapeHtml(link.url)}', this)">
-                        📋 Copiar
+                        ${ic('copy')}<span>Copiar</span>
                     </button>
                     <a class="btn-open-link" href="${escapeHtml(link.url)}" target="_blank" rel="noopener">
-                        🚀 Abrir
+                        ${ic('external')}<span>Abrir</span>
                     </a>
                 </div>
             </div>
@@ -242,21 +243,21 @@ function openLinkModal(editId = null) {
     }
 
     const catsHTML = LINK_CATEGORIES.map(c =>
-        `<option value="${c}" ${existing?.category === c ? 'selected' : ''}>${c}</option>`
+        `<option value="${c}" ${existing?.category === c ? 'selected' : ''}>${stripEmoji(c)}</option>`
     ).join('');
 
     modal.innerHTML = `
         <div class="modal-content note-modal-content">
             <div class="note-modal-header">
-                <h3>${editId ? '✏️ Editar Link' : '➕ Nuevo Link'}</h3>
-                <button class="modal-close-btn" id="closeLinkModal">✕</button>
+                <h3>${ic(editId ? 'pencil' : 'plus')} ${editId ? 'Editar Link' : 'Nuevo Link'}</h3>
+                <button class="modal-close-btn" id="closeLinkModal">${ic('x')}</button>
             </div>
 
             <div class="note-modal-body">
 
                 <!-- URL -->
                 <div class="form-group">
-                    <label class="form-label">🔗 URL <span style="color:#EF4444">*</span></label>
+                    <label class="form-label">${ic('link')} URL <span style="color:#EF4444">*</span></label>
                     <input type="url" id="linkUrl" class="modal-input"
                         placeholder="https://ejemplo.com"
                         value="${escapeHtml(existing?.url || '')}">
@@ -264,7 +265,7 @@ function openLinkModal(editId = null) {
 
                 <!-- Título -->
                 <div class="form-group">
-                    <label class="form-label">📝 Título <span style="color:#EF4444">*</span></label>
+                    <label class="form-label">${ic('note')} Título <span style="color:#EF4444">*</span></label>
                     <input type="text" id="linkTitle" class="modal-input"
                         placeholder="Ej: Portal de Reportes"
                         value="${escapeHtml(existing?.title || '')}">
@@ -272,7 +273,7 @@ function openLinkModal(editId = null) {
 
                 <!-- Descripción -->
                 <div class="form-group">
-                    <label class="form-label">📄 Descripción (opcional)</label>
+                    <label class="form-label">${ic('note')} Descripción (opcional)</label>
                     <textarea id="linkDescription" class="modal-textarea"
                         placeholder="¿Para qué sirve este link?"
                         rows="3">${escapeHtml(existing?.description || '')}</textarea>
@@ -280,7 +281,7 @@ function openLinkModal(editId = null) {
 
                 <!-- Categoría -->
                 <div class="form-group">
-                    <label class="form-label">🏷️ Categoría</label>
+                    <label class="form-label">${ic('tag')} Categoría</label>
                     <select id="linkCategory" class="modal-select">
                         <option value="">Sin categoría</option>
                         ${catsHTML}
@@ -316,12 +317,12 @@ function openLinkModal(editId = null) {
         const description = document.getElementById('linkDescription').value.trim();
         const category    = document.getElementById('linkCategory').value;
 
-        if (!url)   { alert('⚠️ La URL es obligatoria.');   return; }
-        if (!title) { alert('⚠️ El título es obligatorio.'); return; }
+        if (!url)   { alert('La URL es obligatoria.');   return; }
+        if (!title) { alert('El título es obligatorio.'); return; }
 
         // Validación básica de URL
         try { new URL(url); } catch {
-            alert('⚠️ La URL no es válida. Asegúrate de incluir https://');
+            alert('La URL no es válida. Asegúrate de incluir https://');
             return;
         }
 
@@ -381,12 +382,12 @@ window.deleteLink = function(id) {
 
 window.copyLinkUrl = function(url, btn) {
     navigator.clipboard.writeText(url).then(() => {
-        const original = btn.textContent;
-        btn.textContent = '✅ Copiado';
+        const original = btn.innerHTML;
+        btn.innerHTML = `${ic('check')}<span>Copiado</span>`;
         btn.style.background = '#10B981';
         btn.style.color = 'white';
         setTimeout(() => {
-            btn.textContent = original;
+            btn.innerHTML = original;
             btn.style.background = '';
             btn.style.color = '';
         }, 2000);

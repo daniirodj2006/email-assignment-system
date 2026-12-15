@@ -1,0 +1,265 @@
+/* =====================================================
+   TOGGLE DE TEMA (luna con brillo)
+   Adaptado del demo que compartiste: sin Tweakpane, sin
+   cuadrícula de fondo, y todo limitado a .toggle para no
+   chocar con el resto de estilos.
+   aria-pressed="true"  → modo claro (luna encendida)
+   aria-pressed="false" → modo oscuro
+   ===================================================== */
+
+.toggle {
+    --toggle-size: 14px;   /* cambia esto para agrandar/achicar el switch */
+    --step: 0.5s;
+    --offset: calc(var(--step) * 0.5);
+    --ease: linear(0 0%, 0.2342 12.49%, 0.4374 24.99%, 0.6093 37.49%, 0.6835 43.74%,
+        0.7499 49.99%, 0.8086 56.25%, 0.8593 62.5%, 0.9023 68.75%, 0.9375 75%,
+        0.9648 81.25%, 0.9844 87.5%, 0.9961 93.75%, 1 100%);
+    --ease-in: linear(0 0%, 0.0039 6.25%, 0.0156 12.5%, 0.0352 18.75%, 0.0625 25%,
+        0.0977 31.25%, 0.1407 37.5%, 0.1914 43.74%, 0.2499 49.99%, 0.3164 56.25%,
+        0.3906 62.5%, 0.5625 75%, 0.7656 87.5%, 1 100%);
+    --button-light: hsl(223 4% 73%);
+    --button-dark: hsl(220 27% 6%);
+    color-scheme: light;
+}
+[data-theme="dark"] .toggle { color-scheme: dark; }
+
+/* ---------- base ---------- */
+.toggle {
+    background: #0000;
+    font-size: var(--toggle-size);
+    height: 3em;
+    padding: 0;
+    border-radius: 3em;
+    border: 0;
+    aspect-ratio: 1.8 / 1;
+    position: relative;
+    cursor: pointer;
+    flex-shrink: 0;
+    isolation: isolate;
+}
+.toggle:focus-visible { outline: 2px solid var(--gold, #FFB500); outline-offset: 3px; }
+.toggle :is(.socket, .face) { position: absolute; border-radius: 3em; }
+
+.toggle .socket {
+    box-shadow: -0.05em 0.1em 0.2em -0.2em white;
+    background: light-dark(hsl(0 0% 90%), hsl(0 0% 0%));
+    inset: 0;
+}
+.toggle .socket-shadow {
+    position: absolute; inset: 0; opacity: 0; border-radius: inherit;
+    box-shadow: 0em 0.075em 0.1em 0em white;
+}
+.toggle .face { inset: 0.15em; scale: 1; }
+
+.toggle .face-shadow,
+.toggle .face-shadow::after,
+.toggle .face-shadow::before { position: absolute; inset: 0; border-radius: inherit; }
+.toggle .face-shadow::after,
+.toggle .face-shadow::before { content: ''; }
+.toggle .face-shadow::before { background: black; }
+.toggle .face-shadow::after { background: white; }
+
+.toggle .face-plate {
+    position: absolute; inset: 0; border-radius: inherit;
+    box-shadow: -0.05em 0.1em 0.2em -0.2em white inset;
+    background: conic-gradient(from 45deg, #0000, hsl(0 0% 100% / 0.05)),
+        light-dark(var(--button-light), var(--button-dark));
+}
+.toggle .face-shine { position: absolute; inset: 0; opacity: 0; border-radius: 3em; }
+.toggle .face-shine-shadow {
+    position: absolute; inset: 0; border-radius: inherit;
+    mask: conic-gradient(from 0deg, #fff 90deg, #0000 110deg 200deg, #fff 215deg 280deg, #0000 315deg);
+    box-shadow: 0.075em 0 0.025em -0.025em hsl(0 0% 0% / 0.5) inset,
+        -0.075em -0.05em 0.025em -0.025em hsl(0 0% 0% / 0.5) inset;
+}
+.toggle .face-shine::before {
+    content: ''; position: absolute; inset: 0.05em; border-radius: 3em;
+    box-shadow: 0 -0.05em 0.025em -0.025em hsl(0 0% 50% / 0.5) inset,
+        -0.025em 0.05em 0.025em -0.025em hsl(0 0% 100% / 0.5) inset;
+}
+.toggle .face-shine::after {
+    content: ''; position: absolute; inset: 0;
+    background: conic-gradient(from 45deg, #0000, hsl(0 0% 100% / 0.25));
+    border-radius: 3em;
+}
+
+.toggle .face svg {
+    --glow: hsl(182 90% 92%);
+    width: 25%;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -52% -48%;
+    overflow: visible !important;
+}
+.toggle .face svg path { transform-box: fill-box; transform-origin: center center; }
+.toggle .glow { z-index: 3; filter: drop-shadow(0 0 0.2em var(--glow)); will-change: opacity; }
+.toggle .trail-holder { z-index: 2; filter: blur(10px); }
+.toggle .trail-holder .trail { stroke-width: 4; }
+.toggle .inner-face { fill: hsl(230 5% 80%); }
+.toggle .glow-path { fill: var(--glow); stroke: var(--glow); opacity: 1; stroke-width: 0px; }
+
+/* ---------- glows ---------- */
+.toggle .face-glowdrop { position: absolute; inset: 0; border-radius: inherit; }
+.toggle .face-glowdrop::after,
+.toggle .face-glowdrop::before {
+    content: ''; height: 50%; aspect-ratio: 1; background: #fff; filter: blur(6px);
+    position: absolute; z-index: -1; border-radius: 50%;
+}
+.toggle .face-glowdrop::before { left: 4%; width: 56%; translate: 0 -25%; }
+.toggle .face-glowdrop::after { bottom: 0; right: 12%; width: 34%; translate: 0 20%; }
+.toggle .face-glows {
+    position: absolute; inset: -0.075em; opacity: 0; border-radius: inherit;
+    mix-blend-mode: plus-lighter; filter: blur(8px); z-index: 20;
+    mask: conic-gradient(from 280deg, #0000, #fff 20deg 45deg, #0000 95deg),
+        conic-gradient(from 110deg, #0000, #fff 20deg, #0000 95deg);
+}
+.toggle .face-glows div {
+    position: absolute; inset: 0; border-radius: inherit; filter: blur(4px);
+    border: 0.1em solid white;
+}
+
+/* ---------- transiciones ---------- */
+.toggle .socket { transition: background-color var(--step) var(--ease), box-shadow var(--step) var(--ease); }
+.toggle .face { transition: scale var(--step) var(--ease); }
+.toggle .outline { transition: stroke var(--step) var(--ease); }
+.toggle .inner-bg { fill: black; transition: fill var(--step) var(--ease); }
+.toggle .face-shadow::after,
+.toggle .face-shadow::before {
+    transition-property: opacity, translate, filter, scale;
+    transition-duration: var(--step);
+    transition-timing-function: var(--ease);
+}
+.toggle .face-shadow::after { scale: 0.5; }
+.toggle .face-plate { transition: background-color var(--step) var(--ease); }
+.toggle .face-glowdrop { scale: 0; transition: scale var(--step) var(--ease); }
+.toggle .socket-shadow,
+.toggle .face-glows,
+.toggle .face-shine { transition: opacity var(--step) var(--ease); }
+
+.toggle:active .socket { box-shadow: -0.045em 0.1em 0.2em -0.15em white; }
+.toggle:active .face { scale: 0.99; }
+
+.toggle[aria-pressed='true'] .face { scale: 1.12; }
+.toggle[aria-pressed='true'] .outline { stroke: hsl(0 0% 30%); }
+.toggle[aria-pressed='true'] .inner-bg { fill: hsl(0 0% 20%); }
+.toggle[aria-pressed='true'] .socket { box-shadow: -0.025em 0.08em 0.2em -0.1em white; }
+.toggle[aria-pressed='true'] .face-glowdrop { scale: 1; }
+.toggle[aria-pressed='true'] .face-shadow::before { translate: -15% 55%; filter: blur(1em); opacity: 0.35; }
+.toggle[aria-pressed='true'] .face-shadow::after { filter: blur(0.5em); scale: 1; }
+.toggle[aria-pressed='true'] .socket-shadow,
+.toggle[aria-pressed='true'] .face-glows,
+.toggle[aria-pressed='true'] .face-shine { opacity: 1; }
+
+/* ---------- estela y brillo de la luna ---------- */
+.toggle .trail {
+    stroke-dasharray: 10 80;
+    stroke-dashoffset: 10;
+    opacity: 0;
+    transition-property: stroke-dashoffset, opacity;
+    transition-duration: calc(var(--step) * 3), calc(var(--step) * 0.5);
+    transition-delay: var(--offset), calc(var(--offset) + (var(--step) * 2.5));
+    transition-timing-function: var(--ease), var(--ease-in);
+}
+.toggle[aria-pressed='true'] .trail {
+    transition: stroke-dashoffset 0s;
+    opacity: 1;
+    stroke-dashoffset: -70;
+}
+.toggle .glow {
+    opacity: 1;
+    transition: opacity 1.25s var(--ease-in) var(--offset);
+}
+.toggle[aria-pressed='true'] .glow {
+    opacity: 0;
+    transition: opacity var(--step) var(--ease) 0s;
+}
+
+.toggle .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toggle, .toggle * { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+
+/* ---------- Colores Stryker para el toggle ---------- */
+.toggle {
+    --button-light: #D6D7D2;   /* gris claro B2B4AE aclarado */
+    --button-dark: #1E2124;
+}
+.toggle .face svg { --glow: #FFE3A3; }           /* brillo oro en vez de celeste */
+.toggle .trail { stroke: #FFB500; }               /* estela dorada */
+.toggle .inner-face { fill: #FFD27A; }            /* luna dorada */
+.toggle[aria-pressed='true'] .inner-bg { fill: #AF6D04; }   /* bronce al encenderse */
+.toggle[aria-pressed='true'] .outline { stroke: #545857; }
+.toggle .face-glowdrop::after,
+.toggle .face-glowdrop::before { background: #FFF1CC; }
+.toggle .face-glows div { border-color: #FFE3A3; }
+[data-theme="dark"] .toggle .socket { box-shadow: -0.05em 0.1em 0.2em -0.2em rgba(255,181,0,.6), 0 0 14px rgba(255,181,0,.18); }
+
+/* ---------- Menos sombra en modo claro ---------- */
+.toggle[aria-pressed='true'] .face-shadow::before {
+    translate: -6% 22%;
+    filter: blur(0.45em);
+    opacity: 0.12;
+}
+.toggle[aria-pressed='true'] .face-shadow::after { filter: blur(0.3em); opacity: .7; }
+.toggle[aria-pressed='true'] .face { scale: 1.06; }
+
+/* =====================================================
+   Íconos modernos: sol (claro) / luna con estrella (oscuro)
+   ===================================================== */
+.toggle .tt-icon {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    z-index: 30; pointer-events: none;
+    transition: opacity .45s var(--ease), transform .6s cubic-bezier(.3,1.5,.5,1);
+}
+.toggle .tt-icon svg {
+    position: static !important; translate: none !important;
+    width: 1.25em; height: 1.25em; overflow: visible;
+}
+/* Sol */
+.toggle .tt-sun circle { fill: #FFB500; filter: drop-shadow(0 0 .12em rgba(255,181,0,.55)); }
+.toggle .tt-sun .tt-rays path { stroke: #FFB500; stroke-width: 2; stroke-linecap: round; fill: none; }
+.toggle .tt-sun .tt-rays { transform-origin: 12px 12px; transition: transform .8s cubic-bezier(.3,1.4,.5,1); }
+/* Luna */
+.toggle .tt-moon .tt-crescent { fill: #F4F1E8; filter: drop-shadow(0 0 .18em rgba(255,227,163,.65)); }
+.toggle .tt-moon .tt-star { fill: #FFB500; }
+
+/* Estado claro (aria-pressed=true): sol visible */
+.toggle[aria-pressed='true'] .tt-sun  { opacity: 1; transform: rotate(0) scale(1); }
+.toggle[aria-pressed='true'] .tt-moon { opacity: 0; transform: rotate(-40deg) scale(.5); }
+.toggle[aria-pressed='true'] .tt-sun .tt-rays { transform: rotate(0); }
+/* Estado oscuro: luna visible */
+.toggle[aria-pressed='false'] .tt-sun  { opacity: 0; transform: rotate(90deg) scale(.5); }
+.toggle[aria-pressed='false'] .tt-moon { opacity: 1; transform: rotate(0) scale(1); }
+.toggle[aria-pressed='false'] .tt-sun .tt-rays { transform: rotate(45deg); }
+
+/* Cara del botón en modo claro: más limpia, sin manchas blancas */
+.toggle[aria-pressed='true'] .face-glowdrop { scale: 0; }
+.toggle[aria-pressed='true'] .face-glows { opacity: .35; }
+.toggle[aria-pressed='true'] .face { scale: 1; }
+.toggle[aria-pressed='true'] .face-plate {
+    background: linear-gradient(180deg, #FFFFFF 0%, #F1F0EC 100%);
+    box-shadow: inset 0 1px 0 #fff, inset 0 -1px 2px rgba(84,88,87,.12);
+}
+.toggle[aria-pressed='true'] .face-shadow::before { opacity: .08; }
+.toggle .socket { background: light-dark(#E6E7E3, #0B0D0F); }
+/* =====================================================
+   Toggle: bordes limpios en modo claro (sin doble línea)
+   ===================================================== */
+.toggle[aria-pressed='true'] .socket {
+    background: #FFFFFF;
+    box-shadow: 0 0 0 1px rgba(76,125,122,.28), 0 2px 8px rgba(43,46,45,.10);
+}
+.toggle[aria-pressed='true'] .socket-shadow,
+.toggle[aria-pressed='true'] .face-shine,
+.toggle[aria-pressed='true'] .face-glows,
+.toggle[aria-pressed='true'] .face-shadow { opacity: 0; }
+.toggle[aria-pressed='true'] .face { inset: 0.12em; }
+.toggle[aria-pressed='true'] .face-plate {
+    background: linear-gradient(180deg, #FFFFFF 0%, #F6F5F1 100%);
+    box-shadow: none;
+}

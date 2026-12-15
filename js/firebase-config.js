@@ -26,6 +26,7 @@ export function saveToFirebase(appState) {
     queue:           appState.queue           || [],
     currentIndex:    appState.currentIndex    || 0,
     teamStatus:      appState.teamStatus      || {},
+    queueOverrides:  appState.queueOverrides  || { date: '', members: [] },
     lastUpdated:     new Date().toISOString()
   })
   .then(() => console.log('✅ Estado principal guardado en Firebase'))

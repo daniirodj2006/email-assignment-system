@@ -3,16 +3,58 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <!-- Ícono de la pestaña -->
+    <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
+    <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+    <meta name="theme-color" content="#FFB500">
     <title>Sistema de Asignación de Correos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/theme-toggle.css">
+    <script>
+        // Aplica el tema guardado antes de pintar (evita parpadeo)
+        try {
+            const t = localStorage.getItem('theme') ||
+                (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-theme', t);
+        } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
+    </script>
 </head>
 <body>
 
     <!-- HEADER -->
-    <header>
-        <div class="container">
-            <h1>Sistema de Asignación de Correos</h1>
-            <p class="subtitle">Sistema para la asignación de correos — Prophecy</p>
+    <header class="app-header">
+        <div class="container header-inner">
+            <div class="header-titles">
+                <h1><span class="h-accent">Asignación</span> de correos</h1>
+                <p class="subtitle">Digital Customer Solutions · Prophecy</p>
+            </div>
+            <div class="header-actions">
+                <button id="themeToggle" type="button" aria-pressed="true" class="toggle" title="Cambiar tema">
+        <div class="socket">
+          <div class="socket-shadow"></div>
+        </div>
+        <div class="face">
+          <div class="face-shadow"></div>
+          <div class="face-glowdrop"></div>
+          <div class="face-plate"></div>
+          <div class="face-shine">
+            <div class="face-shine-shadow"></div>
+          </div>
+          <div class="face-glows"><div></div></div>
+          <span class="tt-icon tt-sun" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><g class="tt-rays"><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></g></svg>
+          </span>
+          <span class="tt-icon tt-moon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path class="tt-crescent" d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/><path class="tt-star" d="M17 3.2l.55 1.45L19 5.2l-1.45.55L17 7.2l-.55-1.45L15 5.2l1.45-.55Z"/><circle class="tt-star" cx="20.2" cy="9.4" r=".7"/></svg>
+          </span>
+        </div>
+        <span class="sr-only">Cambiar modo claro / oscuro</span>
+      </button>
+            </div>
         </div>
     </header>
 
@@ -21,23 +63,27 @@
         <div class="container">
             <ul class="tabs-menu">
                 <li class="tab-item active" data-tab="home">
-                    <span class="tab-icon">🏠</span>
+                    <span class="tab-icon"><svg class="ic " aria-hidden="true"><use href="#i-home"/></svg></span>
                     <span class="tab-label">Inicio</span>
                 </li>
                 <li class="tab-item" data-tab="info">
-                    <span class="tab-icon">ℹ️</span>
+                    <span class="tab-icon"><svg class="ic " aria-hidden="true"><use href="#i-info"/></svg></span>
                     <span class="tab-label">Info</span>
                 </li>
                 <li class="tab-item" data-tab="reportes">
-                    <span class="tab-icon">📅</span>
+                    <span class="tab-icon"><svg class="ic " aria-hidden="true"><use href="#i-calendar"/></svg></span>
                     <span class="tab-label">Calendario</span>
                 </li>
+                <li class="tab-item" data-tab="tasks">
+                    <span class="tab-icon"><svg class="ic " aria-hidden="true"><use href="#i-checkSquare"/></svg></span>
+                    <span class="tab-label">Tasks</span>
+                </li>
                 <li class="tab-item" data-tab="importante">
-                    <span class="tab-icon">📌</span>
+                    <span class="tab-icon"><svg class="ic " aria-hidden="true"><use href="#i-pin"/></svg></span>
                     <span class="tab-label">Importante</span>
                 </li>
                 <li class="tab-item" data-tab="links">
-                    <span class="tab-icon">🔗</span>
+                    <span class="tab-icon"><svg class="ic " aria-hidden="true"><use href="#i-link"/></svg></span>
                     <span class="tab-label">Links</span>
                 </li>
             </ul>
@@ -52,48 +98,64 @@
         <!-- ================================== -->
         <div id="page-home" class="page-content active">
 
-            <!-- SECCIÓN 1: GENERADOR SEMANAL -->
-            <section class="card">
-                <div class="card-header">
-                    <h2>📅 Asignación Semanal</h2>
-                    <button id="generateWeek" class="btn-primary">Generar Semana</button>
-                </div>
-                <div class="week-grid" id="weekGrid">
-                    <!-- Dinámico -->
-                </div>
-            </section>
+            <div id="todayBanner" class="today-banner-wrap"></div>
 
-            <!-- SECCIÓN 2: SISTEMA DE TURNOS -->
-            <section class="card">
-                <div class="card-header">
-                    <h2>🔄 Siguiente en Turno</h2>
-                </div>
-                <div class="queue-container">
-                    <div class="current-person">
-                        <p class="label">Persona Actual:</p>
-                        <h3 id="currentPerson">-</h3>
-                    </div>
-                    <button id="nextBtn" class="btn-next">Siguiente ➜</button>
-                    <div class="next-person">
-                        <p class="label">Próximo:</p>
-                        <h3 id="nextPerson">-</h3>
-                    </div>
-                </div>
-                <div class="queue-list">
-                    <h4>Orden de Turnos:</h4>
-                    <ul id="queueList"></ul>
-                </div>
-            </section>
+            <div class="bento">
 
-            <!-- SECCIÓN 3: ESTADO DEL EQUIPO -->
-            <section class="card">
-                <div class="card-header">
-                    <h2>👥 Estado del Equipo</h2>
-                </div>
-                <div class="team-status" id="teamStatus">
-                    <!-- Dinámico -->
-                </div>
-            </section>
+                <!-- TILE: ASIGNACIÓN SEMANAL -->
+                <section class="tile tile-assign">
+                    <div class="tile-head">
+                        <div>
+                            <p class="eyebrow" id="weekRange">Esta semana</p>
+                            <h2>Asignación semanal</h2>
+                        </div>
+                        <div class="rotate-controls">
+                            <button id="shuffleWeek" class="btn-ghost" title="Asignar al azar"><svg class="ic " aria-hidden="true"><use href="#i-shuffle"/></svg><span>Aleatorio</span></button>
+                            <button id="rotateBack" class="btn-ghost" title="Deshacer rotación" aria-label="Deshacer rotación"><svg class="ic " aria-hidden="true"><use href="#i-undo"/></svg></button>
+                            <button id="rotateWeek" class="btn-primary"><svg class="ic " aria-hidden="true"><use href="#i-repeat"/></svg><span>Rotar</span></button>
+                        </div>
+                    </div>
+                    <div class="assign-list" id="weekGrid">
+                        <!-- Dinámico -->
+                    </div>
+                </section>
+
+                <!-- TILE: ESTADO DEL EQUIPO -->
+                <section class="tile tile-status">
+                    <div class="tile-head">
+                        <div>
+                            <h2>Estado del equipo</h2>
+                        </div>
+                    </div>
+                    <div class="assign-list" id="teamStatus">
+                        <!-- Dinámico -->
+                    </div>
+                </section>
+
+                <!-- TILE: TURNOS -->
+                <section class="tile tile-turn">
+                    <p class="eyebrow">Turnos</p>
+                    <div class="turn-trio">
+                        <div class="turn-cell turn-prev">
+                            <p class="label">Persona anterior</p>
+                            <h4 id="prevPerson">-</h4>
+                        </div>
+                        <div class="turn-cell turn-now">
+                            <p class="label">Persona actual</p>
+                            <h3 id="currentPerson">-</h3>
+                        </div>
+                        <div class="turn-cell turn-next">
+                            <p class="label">Siguiente en turno</p>
+                            <h4 id="nextPerson">-</h4>
+                        </div>
+                    </div>
+                    <button id="nextBtn" class="btn-next btn-block"><span>Siguiente</span><svg class="ic " aria-hidden="true"><use href="#i-arrowRight"/></svg></button>
+
+                    <p class="eyebrow queue-eyebrow">Orden de turnos</p>
+                    <ul id="queueList" class="queue-chips"></ul>
+                </section>
+
+            </div>
 
         </div>
 
@@ -104,12 +166,12 @@
 
             <section class="card">
                 <div class="card-header">
-                    <h2>ℹ️ Información del Equipo</h2>
+                    <h2><svg class="ic " aria-hidden="true"><use href="#i-info"/></svg>Información del Equipo</h2>
                 </div>
 
                 <!-- Backups -->
                 <div class="info-subsection">
-                    <h3>🔄 Sistema de Backups</h3>
+                    <h3><svg class="ic " aria-hidden="true"><use href="#i-refresh"/></svg>Sistema de Backups</h3>
                     <div class="table-container">
                         <table class="backup-table" id="backupTable">
                             <thead>
@@ -129,7 +191,7 @@
 
                 <!-- Horarios de Lunch -->
                 <div class="info-subsection">
-                    <h3>🍽️ Horarios de Lunch</h3>
+                    <h3><svg class="ic " aria-hidden="true"><use href="#i-utensils"/></svg>Horarios de Lunch</h3>
                     <div class="lunch-schedule-container" id="lunchSchedule">
                         <!-- Dinámico -->
                     </div>
@@ -146,27 +208,17 @@
             <!-- Calendario mensual -->
             <section class="card">
                 <div class="card-header">
-                    <h2>📅 Calendario del Equipo</h2>
+                    <h2><svg class="ic " aria-hidden="true"><use href="#i-calendar"/></svg>Calendario del Equipo</h2>
                     <div class="cal-nav-controls">
-                        <button id="calPrevMonth" class="btn-week-nav">&#8592;</button>
+                        <button id="calPrevMonth" class="btn-week-nav" aria-label="Mes anterior"><svg class="ic flip" aria-hidden="true"><use href="#i-arrowRight"/></svg></button>
                         <span id="calendarMonthDisplay" class="cal-month-label">Cargando...</span>
-                        <button id="calNextMonth"  class="btn-week-nav">&#8594;</button>
+                        <button id="calNextMonth"  class="btn-week-nav" aria-label="Mes siguiente"><svg class="ic " aria-hidden="true"><use href="#i-arrowRight"/></svg></button>
                     </div>
                 </div>
 
                 <!-- Leyenda de tipos de evento -->
-                <div class="cal-legend">
-                    <span class="cal-legend-item"><span class="cal-legend-dot" style="background:#3B82F6"></span>Curso</span>
-                    <span class="cal-legend-item"><span class="cal-legend-dot" style="background:#10B981"></span>Día Libre</span>
-                    <span class="cal-legend-item"><span class="cal-legend-dot" style="background:#EF4444"></span>Sick Day</span>
-                    <span class="cal-legend-item"><span class="cal-legend-dot" style="background:#8B5CF6"></span>Vacaciones</span>
-                    <span class="cal-legend-item"><span class="cal-legend-dot" style="background:#F59E0B"></span>Meeting Ext.</span>
-                    <span class="cal-legend-item"><span class="cal-legend-dot" style="background:#6B7280"></span>Otro</span>
-                    <span class="cal-legend-item"><span class="cal-legend-dot" style="background:#0EA5E9"></span>Minuta</span>
-                    <span class="cal-legend-item"><span class="cal-legend-dot" style="background:#D946EF"></span>Meeting Leader</span>
-                    <span class="cal-legend-item"><span class="cal-legend-dot" style="background:#F97316"></span>Cumpleaños</span>
-                    <span class="cal-legend-item"><span class="cal-legend-dot" style="background:#14B8A6"></span>Custom Statement</span>
-                    <span class="cal-legend-item"><span class="cal-legend-dot" style="background:#DC2626"></span>Termination</span>
+                <div class="cal-legend" id="calLegend">
+                    <!-- Dinámico -->
                 </div>
 
                 <!-- Grid del calendario -->
@@ -174,15 +226,39 @@
                     <!-- Dinámico -->
                 </div>
 
-                <p class="cal-hint">💡 Haz clic en cualquier día para programar un evento</p>
+                <p class="cal-hint"><svg class="ic " aria-hidden="true"><use href="#i-bulb"/></svg>Haz clic en cualquier día para programar un evento</p>
             </section>
 
             <!-- Próximos eventos -->
             <section class="card">
                 <div class="card-header">
-                    <h2>📌 Próximos Eventos</h2>
+                    <h2><svg class="ic " aria-hidden="true"><use href="#i-clock"/></svg>Eventos de esta semana</h2>
                 </div>
                 <div id="upcomingEventsList">
+                    <!-- Dinámico -->
+                </div>
+            </section>
+
+        </div>
+
+        <!-- ================================== -->
+        <!-- PÁGINA: TASKS (por persona)        -->
+        <!-- ================================== -->
+        <div id="page-tasks" class="page-content">
+
+            <section class="card">
+                <div class="card-header">
+                    <h2><svg class="ic " aria-hidden="true"><use href="#i-checkSquare"/></svg>Tasks del equipo</h2>
+                    <div class="tasks-actions">
+                        <div class="seg" role="tablist" aria-label="Rango">
+                            <button class="seg-btn active" data-range="today">Hoy</button>
+                            <button class="seg-btn" data-range="week">Semana</button>
+                        </div>
+                        <button id="addTaskBtn" class="btn-primary"><svg class="ic " aria-hidden="true"><use href="#i-plus"/></svg><span>Nueva tarea</span></button>
+                    </div>
+                </div>
+                <div class="tasks-progress" id="tasksProgress"></div>
+                <div class="tasks-board" id="tasksBoard">
                     <!-- Dinámico -->
                 </div>
             </section>
@@ -196,8 +272,8 @@
 
             <section class="card">
                 <div class="card-header">
-                    <h2>📌 Notas Importantes</h2>
-                    <button id="addNoteBtn" class="btn-primary">+ Nueva Nota</button>
+                    <h2><svg class="ic " aria-hidden="true"><use href="#i-pin"/></svg>Notas Importantes</h2>
+                    <button id="addNoteBtn" class="btn-primary"><svg class="ic " aria-hidden="true"><use href="#i-plus"/></svg><span>Nueva Nota</span></button>
                 </div>
 
                 <!-- Filtros -->
@@ -220,19 +296,19 @@
 
             <section class="card">
                 <div class="card-header">
-                    <h2>🔗 Links del Equipo</h2>
-                    <button id="addLinkBtn" class="btn-primary">+ Nuevo Link</button>
+                    <h2><svg class="ic " aria-hidden="true"><use href="#i-link"/></svg>Links del Equipo</h2>
+                    <button id="addLinkBtn" class="btn-primary"><svg class="ic " aria-hidden="true"><use href="#i-plus"/></svg><span>Nuevo Link</span></button>
                 </div>
 
                 <!-- Barra de búsqueda -->
                 <div class="links-search-wrapper">
-                    <span class="links-search-icon">🔍</span>
+                    <span class="links-search-icon"><svg class="ic " aria-hidden="true"><use href="#i-search"/></svg></span>
                     <input
                         type="text"
                         id="linksSearchInput"
                         class="links-search-input"
                         placeholder="Buscar por título, URL o descripción...">
-                    <button id="linksClearSearch" class="links-clear-btn" title="Limpiar búsqueda">✕</button>
+                    <button id="linksClearSearch" class="links-clear-btn" title="Limpiar búsqueda"><svg class="ic " aria-hidden="true"><use href="#i-x"/></svg></button>
                 </div>
 
                 <!-- Filtros por categoría -->
@@ -252,7 +328,7 @@
 
     <!-- FOOTER -->
     <footer>
-        <p>Sistema de Gestión de Correos v2.0 | © 2025</p>
+        <p>Sistema de Asignación de Correos v3.0 · Digital Customer Solutions</p>
     </footer>
 
     <script type="module" src="js/app.js"></script>
