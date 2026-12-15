@@ -3416,3 +3416,36 @@ input[type="checkbox"]:not(.task-check input):active { transform: scale(.92); }
     border-left: 4px solid color-mix(in srgb, var(--task-color) 65%, #fff);
     box-shadow: 0 1px 3px rgba(0,0,0,.35);
 }
+/* =====================================================
+   Estado del equipo: Lunch, Meeting y Ausente también bloqueados
+   (mismo estilo que "Fuera" por calendario; se puede seguir cambiando)
+   ===================================================== */
+.status-row.is-locked,
+[data-theme="light"] .assign-row.status-row.is-locked:not(.is-off):not(.is-today) {
+    background:
+        repeating-linear-gradient(135deg, rgba(133,69,138,.06) 0 6px, transparent 6px 12px),
+        linear-gradient(180deg, rgba(243,236,246,.9), rgba(238,230,242,.8));
+    border-color: rgba(133,69,138,.22);
+    border-left-width: 4px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+}
+[data-theme="dark"] .status-row.is-locked {
+    background:
+        repeating-linear-gradient(135deg, rgba(195,139,200,.07) 0 6px, transparent 6px 12px),
+        rgba(133,69,138,.12);
+    border-color: rgba(195,139,200,.25);
+}
+/* Cada estado conserva su color en el borde izquierdo */
+.status-row.is-locked.status-lunch    { border-left-color: #FFB500; }
+.status-row.is-locked.status-meeting  { border-left-color: #1C5687; }
+.status-row.is-locked.status-ausente  { border-left-color: #AF6D04; }
+.status-row.is-locked.status-fuera    { border-left-color: rgba(133,69,138,.55); }
+.status-row.is-locked .assign-day-name { color: #85458A; opacity: .85; }
+[data-theme="dark"] .status-row.is-locked .assign-day-name { color: #D3A6D7; }
+.status-row.is-locked .assign-select {
+    background-color: rgba(255,255,255,.6);
+    color: #85458A; font-style: italic;
+    border-color: rgba(133,69,138,.28);
+}
+[data-theme="dark"] .status-row.is-locked .assign-select { background-color: rgba(0,0,0,.25); color: #D3A6D7; border-color: rgba(195,139,200,.3); }
+.status-row.is-locked .assign-select:hover { border-color: #85458A; }

@@ -511,7 +511,10 @@ function renderTeamStatus() {
         const label = document.createElement('div');
         label.className = 'assign-day';
         // El motivo ya se ve en el menú ("Fuera · Curso"), así que solo va el nombre
-        label.innerHTML = (isOut ? `<span class="lock-ic" title="Fuera por el calendario">${ic('lock')}</span>` : '') +
+        // Bloqueada (no está en el queue): fuera por calendario, lunch, meeting o ausente
+        const isLocked = isOut || ['lunch', 'meeting', 'ausente'].includes(current);
+        if (isLocked) row.classList.add('is-locked');
+        label.innerHTML = (isLocked ? `<span class="lock-ic" title="No está en el queue">${ic('lock')}</span>` : '') +
             `<span class="assign-day-name">${member}</span>`;
         if (isOut) row.title = `${member} está fuera por: ${calEventLabel}. Puedes cambiarla si hace falta.`;
 
