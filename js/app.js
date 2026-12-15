@@ -435,6 +435,25 @@ function nextTurn() {
 }
 
 // ===================================
+// REGRESAR AL TURNO ANTERIOR
+// ===================================
+function prevTurn() {
+    const available = getAvailableMembers();
+
+    if (available.length === 0) {
+        alert('No hay personas disponibles en la cola.');
+        return;
+    }
+
+    const n = appState.queue.length;
+    appState.currentIndex = (appState.currentIndex - 1 + n) % n;
+    saveState();
+    renderQueue();
+
+    console.log('⬅️ Regresó al turno anterior');
+}
+
+// ===================================
 // RENDERIZAR SISTEMA DE TURNOS
 // ===================================
 function renderQueue() {
@@ -665,6 +684,11 @@ function setupEventListeners() {
     const nextBtn = document.getElementById('nextBtn');
     if (nextBtn) {
         nextBtn.addEventListener('click', nextTurn);
+    }
+
+    const prevBtn = document.getElementById('prevBtn');
+    if (prevBtn) {
+        prevBtn.addEventListener('click', prevTurn);
     }
 }
 

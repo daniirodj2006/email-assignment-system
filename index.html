@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <!-- Ícono de la pestaña -->
-    <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
-    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
-    <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-    <meta name="theme-color" content="#FFB500">
     <title>Sistema de Asignación de Correos</title>
+    <!-- Ícono de la pestaña -->
+    <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png?v=2">
+    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=2">
+    <link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=2">
+    <meta name="theme-color" content="#FFC72C">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -149,7 +149,10 @@
                             <h4 id="nextPerson">-</h4>
                         </div>
                     </div>
-                    <button id="nextBtn" class="btn-next btn-block"><span>Siguiente</span><svg class="ic " aria-hidden="true"><use href="#i-arrowRight"/></svg></button>
+                    <div class="turn-buttons">
+                        <button id="prevBtn" class="btn-prev"><svg class="ic flip" aria-hidden="true"><use href="#i-arrowRight"/></svg><span>Anterior</span></button>
+                        <button id="nextBtn" class="btn-next"><span>Siguiente</span><svg class="ic " aria-hidden="true"><use href="#i-arrowRight"/></svg></button>
+                    </div>
 
                     <p class="eyebrow queue-eyebrow">Orden de turnos</p>
                     <ul id="queueList" class="queue-chips"></ul>
